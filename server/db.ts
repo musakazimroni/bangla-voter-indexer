@@ -393,6 +393,10 @@ export function deleteDocument(id: string): boolean {
   db.prepare('DELETE FROM pages WHERE document_id = ?').run(id);
   db.prepare('DELETE FROM documents WHERE id = ?').run(id);
 
+  // Clear the Drive source row too, otherwise the sync keeps treating the
+  // file as already indexed and never re-downloads it after a delete.
+  db.prepare('DELETE FROM drive_sources WHERE document_id = ?').run(id);
+
   // Try to remove file if on disk
   try {
     if (fs.existsSync(doc.file_path)) {

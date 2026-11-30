@@ -410,9 +410,13 @@ let currentRun = {
   failed: 0
 };
 
+// Default batch is effectively unlimited: a sync run keeps processing
+// new files sequentially until the folders are done (the test-phase
+// default of 1 would need ~2,700 runs for the full archive). The
+// DRIVE_SYNC_BATCH_SIZE env var can still cap it when needed.
 const DRIVE_SYNC_BATCH_SIZE = Math.max(
   1,
-  Number(process.env.DRIVE_SYNC_BATCH_SIZE || 1)
+  Number(process.env.DRIVE_SYNC_BATCH_SIZE || 100000)
 );
 
 export async function syncGoogleDriveFolders() {
