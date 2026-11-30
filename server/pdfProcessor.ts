@@ -16,6 +16,8 @@ import { createWorker } from 'tesseract.js';
 import { createCanvas } from '@napi-rs/canvas';
 import { syncDatabase } from './db.ts';
 
+const HEADER_FIELDS = ['district', 'upazila', 'unionName', 'ward', 'voterArea', 'voterAreaCode'] as const;
+
 const UPLOADS_DIR = path.join(process.cwd(), 'uploads');
 if (!fs.existsSync(UPLOADS_DIR)) {
   fs.mkdirSync(UPLOADS_DIR, { recursive: true });
@@ -182,6 +184,7 @@ export async function processPdfDocument(
       voterArea: doc.voter_area || '',
       voterAreaCode: doc.voter_area_code || ''
     };
+    const headerVotes = new Map<string, Map<string, number>>();
 
     // Lazy OCR worker
     let tesseractWorker: any = null;
@@ -252,10 +255,26 @@ export async function processPdfDocument(
         }
       }
 
-      // Check header info from first 3 pages
+      // Header info from the first 3 pages, decided by majority vote:
+      // one page whose header OCR misreads an area name cannot override
+      // the pages that agree. After the loop, the voted header is
+      // re-stamped onto every record so the whole list carries one
+      // identical, exact set of area names.
       if (pageNum <= 3 && extractedText) {
         const headerFound = extractDocumentHeader(extractedText);
-        docHeader = { ...docHeader, ...headerFound };
+        for (const field of HEADER_FIELDS) {
+          const value = (headerFound[field] || '').trim();
+          if (!value) continue;
+          if (!headerVotes.has(field)) headerVotes.set(field, new Map());
+          const m = headerVotes.get(field)!;
+          m.set(value, (m.get(value) || 0) + 1);
+          let winner = '';
+          let winnerCount = 0;
+          for (const [v, c] of m) {
+            if (c > winnerCount) { winner = v; winnerCount = c; }
+          }
+          if (winner) (docHeader as any)[field] = winner;
+        }
       }
 
       // Extract voter records
@@ -314,6 +333,26 @@ export async function processPdfDocument(
 
       if (onProgress) {
         onProgress(processedPages, pageCount, voters.length);
+      }
+    }
+
+    // Re-stamp the majority-voted header onto every record of this
+    // document: one list, one exact spelling of district, upazila,
+    // union, ward and voter area on all its records.
+    {
+      const stampCols: Record<string, string> = {
+        district: docHeader.district || '',
+        upazila: docHeader.upazila || '',
+        union_name: docHeader.unionName || '',
+        ward: docHeader.ward || '',
+        voter_area: docHeader.voterArea || '',
+        voter_area_code: docHeader.voterAreaCode || ''
+      };
+      const entries = Object.entries(stampCols).filter(([, v]) => v !== '');
+      if (entries.length > 0) {
+        const sets = entries.map(([k]) => `${k} = ?`).join(', ');
+        db.prepare(`UPDATE voters SET ${sets} WHERE document_id = ?`)
+          .run(...entries.map(([, v]) => v), documentId);
       }
     }
 
