@@ -34,43 +34,44 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab, totalRe
           </div>
 
           {/* Navigation Tabs */}
-          <nav className="flex flex-wrap items-center gap-1 sm:gap-2">
+          <nav className="w-full sm:w-auto grid grid-cols-4 sm:flex sm:items-center gap-1.5 p-1.5 rounded-2xl bg-emerald-50/80 border border-emerald-200 shadow-inner">
             <button
               id="nav-search-tab"
               onClick={() => setActiveTab('search')}
-              className={`flex items-center space-x-1.5 px-3.5 py-2 rounded-lg text-sm font-medium transition-all ${
+              className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 px-1 sm:px-3.5 py-2 rounded-xl text-[11px] leading-tight sm:text-sm font-medium border transition-all ${
                 activeTab === 'search'
-                  ? 'bg-emerald-50 text-emerald-700 font-semibold shadow-xs ring-1 ring-emerald-200'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                  ? 'bg-gradient-to-b from-emerald-500 to-emerald-700 text-white font-semibold border-emerald-700 shadow-md shadow-emerald-600/30'
+                  : 'bg-white text-slate-600 border-emerald-100 hover:border-emerald-400 hover:text-emerald-700'
               }`}
             >
-              <Search className="w-4 h-4" />
+              <Search className="w-4 h-4 shrink-0" />
               <span>অনুসন্ধান</span>
             </button>
 
             <button
               id="nav-documents-tab"
               onClick={() => setActiveTab('documents')}
-              className={`flex items-center space-x-1.5 px-3.5 py-2 rounded-lg text-sm font-medium transition-all ${
+              className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 px-1 sm:px-3.5 py-2 rounded-xl text-[11px] leading-tight sm:text-sm font-medium border transition-all ${
                 activeTab === 'documents'
-                  ? 'bg-emerald-50 text-emerald-700 font-semibold shadow-xs ring-1 ring-emerald-200'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                  ? 'bg-gradient-to-b from-emerald-500 to-emerald-700 text-white font-semibold border-emerald-700 shadow-md shadow-emerald-600/30'
+                  : 'bg-white text-slate-600 border-emerald-100 hover:border-emerald-400 hover:text-emerald-700'
               }`}
             >
-              <FileText className="w-4 h-4" />
-              <span>ডকুমেন্ট লাইব্রেরি</span>
+              <FileText className="w-4 h-4 shrink-0" />
+              <span className="hidden sm:inline">ডকুমেন্ট লাইব্রেরি</span>
+              <span className="sm:hidden">লাইব্রেরি</span>
             </button>
 
             <button
               id="nav-dashboard-tab"
               onClick={() => setActiveTab('dashboard')}
-              className={`flex items-center space-x-1.5 px-3.5 py-2 rounded-lg text-sm font-medium transition-all ${
+              className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 px-1 sm:px-3.5 py-2 rounded-xl text-[11px] leading-tight sm:text-sm font-medium border transition-all ${
                 activeTab === 'dashboard'
-                  ? 'bg-emerald-50 text-emerald-700 font-semibold shadow-xs ring-1 ring-emerald-200'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                  ? 'bg-gradient-to-b from-emerald-500 to-emerald-700 text-white font-semibold border-emerald-700 shadow-md shadow-emerald-600/30'
+                  : 'bg-white text-slate-600 border-emerald-100 hover:border-emerald-400 hover:text-emerald-700'
               }`}
             >
-              <BarChart3 className="w-4 h-4" />
+              <BarChart3 className="w-4 h-4 shrink-0" />
               <span className="hidden sm:inline">ইনডেক্স স্ট্যাটাস</span>
               <span className="sm:hidden">স্ট্যাটাস</span>
             </button>
@@ -78,13 +79,13 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab, totalRe
             <button
               id="nav-test-tab"
               onClick={() => setActiveTab('test')}
-              className={`flex items-center space-x-1.5 px-3.5 py-2 rounded-lg text-sm font-medium transition-all ${
+              className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 px-1 sm:px-3.5 py-2 rounded-xl text-[11px] leading-tight sm:text-sm font-medium border transition-all ${
                 activeTab === 'test'
-                  ? 'bg-emerald-50 text-emerald-700 font-semibold shadow-xs ring-1 ring-emerald-200'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                  ? 'bg-gradient-to-b from-emerald-500 to-emerald-700 text-white font-semibold border-emerald-700 shadow-md shadow-emerald-600/30'
+                  : 'bg-white text-slate-600 border-emerald-100 hover:border-emerald-400 hover:text-emerald-700'
               }`}
             >
-              <FlaskConical className="w-4 h-4" />
+              <FlaskConical className="w-4 h-4 shrink-0" />
               <span>টেস্ট মোড</span>
             </button>
           </nav>
