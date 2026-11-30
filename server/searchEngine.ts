@@ -12,9 +12,11 @@ export interface SearchParams {
   page?: number;
   limit?: number;
   documentId?: string;
+  district?: string;
   upazila?: string;
   union?: string;
   village?: string;
+  gender?: string;
 }
 
 export interface SearchResultItem {
@@ -94,6 +96,16 @@ export function searchVoters(params: SearchParams): {
     return executeFuzzySearch(params, page, limit, startTime);
   }
 
+  // Fast path: FTS5 index for name / free-text partial searches. Falls back
+  // to the LIKE scan below whenever FTS is unavailable or finds nothing
+  // (e.g. pure substring queries that token matching cannot answer).
+  if (mode === 'partial' && (normQuery || normName)) {
+    const ftsResult = executeFtsSearch(params, page, limit, offset, startTime, {
+      normName, normFather, normMother, normDob, normVoterNo, normQuery
+    });
+    if (ftsResult) return ftsResult;
+  }
+
   // Exact or Partial mode using SQL & indexes
   const whereClauses: string[] = [];
   const sqlParams: (string | number)[] = [];
@@ -101,6 +113,16 @@ export function searchVoters(params: SearchParams): {
   if (params.documentId) {
     whereClauses.push('document_id = ?');
     sqlParams.push(params.documentId);
+  }
+
+  if (params.district) {
+    whereClauses.push('district LIKE ?');
+    sqlParams.push(`%${params.district.trim()}%`);
+  }
+
+  if (params.gender) {
+    whereClauses.push('document_id IN (SELECT document_id FROM drive_sources WHERE source_type = ? AND document_id IS NOT NULL)');
+    sqlParams.push(params.gender);
   }
 
   if (params.upazila) {
@@ -412,4 +434,109 @@ function formatVoterResult(v: DbVoter, matchedFields: string[]): SearchResultIte
     boundingBoxes: v.bounding_boxes,
     matchedFields
   };
+}
+
+/**
+ * FTS5-backed search over the voters_fts index (which is populated on every
+ * insert but was never queried before). Token-prefix matching on the
+ * normalized name / all-fields text; every other filter is applied as a
+ * regular WHERE clause on the joined voters row. Returns null when FTS is
+ * unavailable or matches nothing, so the caller can fall back to LIKE.
+ */
+function executeFtsSearch(
+  params: SearchParams,
+  page: number,
+  limit: number,
+  offset: number,
+  startTime: number,
+  norms: {
+    normName: string;
+    normFather: string;
+    normMother: string;
+    normDob: string;
+    normVoterNo: string;
+    normQuery: string;
+  }
+): ReturnType<typeof searchVoters> | null {
+  const source = norms.normQuery || norms.normName;
+  const tokens = source
+    .split(/\s+/)
+    .map((t) => t.replace(/"/g, '').trim())
+    .filter((t) => t.length >= 2);
+  if (tokens.length === 0) return null;
+  const matchExpr = tokens.map((t) => `"${t}"*`).join(' AND ');
+
+  const clauses: string[] = ['voters_fts MATCH ?'];
+  const sqlParams: (string | number)[] = [matchExpr];
+
+  if (params.documentId) {
+    clauses.push('v.document_id = ?');
+    sqlParams.push(params.documentId);
+  }
+  if (params.district) {
+    clauses.push('v.district LIKE ?');
+    sqlParams.push(`%${params.district.trim()}%`);
+  }
+  if (params.upazila) {
+    clauses.push('v.upazila LIKE ?');
+    sqlParams.push(`%${params.upazila.trim()}%`);
+  }
+  if (params.union) {
+    clauses.push('v.union_name LIKE ?');
+    sqlParams.push(`%${params.union.trim()}%`);
+  }
+  if (params.village) {
+    clauses.push('(v.voter_area LIKE ? OR v.address LIKE ?)');
+    sqlParams.push(`%${params.village.trim()}%`, `%${params.village.trim()}%`);
+  }
+  if (params.gender) {
+    clauses.push('v.document_id IN (SELECT document_id FROM drive_sources WHERE source_type = ? AND document_id IS NOT NULL)');
+    sqlParams.push(params.gender);
+  }
+  if (norms.normFather) {
+    clauses.push('v.norm_father LIKE ?');
+    sqlParams.push(`%${norms.normFather}%`);
+  }
+  if (norms.normMother) {
+    clauses.push('v.norm_mother LIKE ?');
+    sqlParams.push(`%${norms.normMother}%`);
+  }
+  if (norms.normDob) {
+    clauses.push('v.norm_dob LIKE ?');
+    sqlParams.push(`%${norms.normDob}%`);
+  }
+  if (norms.normVoterNo) {
+    clauses.push('v.norm_voter_no LIKE ?');
+    sqlParams.push(`%${norms.normVoterNo}%`);
+  }
+
+  const whereSql = `WHERE ${clauses.join(' AND ')}`;
+  try {
+    const countRow = db.prepare(`
+      SELECT COUNT(*) as count
+      FROM voters_fts JOIN voters v ON v.id = voters_fts.voter_id
+      ${whereSql}
+    `).get(...sqlParams) as { count: number };
+    const total = countRow.count;
+    if (total === 0) return null;
+
+    const rows = db.prepare(`
+      SELECT v.* FROM voters_fts JOIN voters v ON v.id = voters_fts.voter_id
+      ${whereSql}
+      ORDER BY v.page_number ASC, v.serial_number ASC
+      LIMIT ? OFFSET ?
+    `).all(...sqlParams, limit, offset) as unknown as DbVoter[];
+
+    return {
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+      results: rows.map((r) => formatVoterResult(r, detectMatchedFields(r, norms))),
+      executionTimeMs: Date.now() - startTime
+    };
+  } catch (err) {
+    console.warn('FTS search failed, falling back to LIKE search:', err);
+    return null;
+  }
 }

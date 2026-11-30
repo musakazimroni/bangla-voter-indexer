@@ -33,7 +33,7 @@ const activeJobs = new Map<string, ProcessingJob>();
 
 const OCR_RENDER_SCALE = Math.max(
   1,
-  Math.min(2.5, Number(process.env.OCR_RENDER_SCALE || 1.25))
+  Math.min(2.5, Number(process.env.OCR_RENDER_SCALE || 2.5))
 );
 
 function logMemory(label: string) {
@@ -119,6 +119,17 @@ export function isTextScannedOrCorrupted(text: string): boolean {
   const hasVoterKeyword = /(?:ভোটার|নাম|পিতা|মাতা|ঠিকানা|নির্বাচন|তািলকা|নńর|িপতা)/i.test(text);
   if (!hasVoterKeyword) return true;
 
+  // Election Commission PDFs ship a visually-ordered, broken font encoding:
+  // the extracted text looks Bengali but vowel signs land BEFORE their
+  // consonant ("িপতা" for "পিতা", "ভাটার" for "ভোটার", "যেশার" for "যশোর").
+  // Parsing that text yields garbage names and almost no records, so detect
+  // the corruption markers and route the page to OCR, which reads the
+  // correctly rendered page image instead. In correct Unicode Bengali a
+  // vowel sign (combining mark) can never start a word after a space.
+  const misplacedVowelSigns = (text.match(/[\s\n][\u09BF\u09C7\u09C8\u09CB\u09CC\u09C3\u09D7]/g) || []).length;
+  const garbledWords = (text.match(/ভাটার|তািলকা|যেশার|কিমশন|িনবাচন/g) || []).length;
+  if (misplacedVowelSigns >= 15 || garbledWords >= 3) return true;
+
   return false;
 }
 
@@ -151,13 +162,17 @@ export async function processPdfDocument(
 
     let processedPages = doc.processed_pages || 0;
     let totalRecords = doc.total_records || 0;
+    // No hardcoded area defaults: a header field that cannot be read from
+    // the document itself stays empty instead of silently stamping every
+    // record with one fixed district/upazila/union (which corrupts the
+    // area browse filters for documents from any other area).
     let docHeader: DocumentHeaderInfo = {
-      district: doc.district || 'যশোর',
-      upazila: doc.upazila || 'যশোর সদর',
-      unionName: doc.union_name || 'দেয়াড়া',
-      ward: doc.ward || '৫',
-      voterArea: doc.voter_area || 'তেঘরিয়া',
-      voterAreaCode: doc.voter_area_code || '০৬৯২'
+      district: doc.district || '',
+      upazila: doc.upazila || '',
+      unionName: doc.union_name || '',
+      ward: doc.ward || '',
+      voterArea: doc.voter_area || '',
+      voterAreaCode: doc.voter_area_code || ''
     };
 
     // Lazy OCR worker
@@ -241,7 +256,8 @@ export async function processPdfDocument(
         docHeader,
         documentId,
         doc.original_name,
-        pageNum
+        pageNum,
+        ocrConfidence
       );
 
       if (voters.length > 0) {

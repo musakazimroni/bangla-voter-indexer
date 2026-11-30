@@ -117,25 +117,26 @@ export function parseVoterRecordsFromPage(
   docHeader: DocumentHeaderInfo,
   documentId: string,
   pdfFileName: string,
-  pageNumber: number
+  pageNumber: number,
+  pageOcrConfidence: number = 0.95
 ): DbVoter[] {
   const cleaned = cleanBengaliOcrArtifacts(rawPageText);
   const results: DbVoter[] = [];
 
   // Match voter blocks starting with serial number e.g. "০০০১. নাম:" or "১২৩৪. নাম:" or "০০০১."
   // RegEx to find voter record beginnings
-  const serialRegex = /(?:^|\n|\r)\s*([০-৯0-9]{3,5})\s*[\.\:\-]?\s*(?:নাম\s*:|মাইগ্রেট|স্থানান্তরিত)/g;
+  const serialRegex = /(?:^|[\s\n\r])([০-৯0-9]{2,5})\s*[\.\:\-]?\s*(?:নাম\s*:|মাইগ্রেট|স্থানান্তরিত)/g;
   const matches = [...cleaned.matchAll(serialRegex)];
 
   if (matches.length === 0) {
     // Fallback: try splitting by "নাম:" if serial numbers aren't prefixing cleanly
-    const nameMatches = [...cleaned.matchAll(/(?:^|\n|\r)\s*(?:([০-৯0-9]+)\s*[\.\:\-]?)?\s*নাম\s*:\s*([^\n\r]+)/g)];
+    const nameMatches = [...cleaned.matchAll(/(?:^|[\s\n\r])\s*(?:([০-৯0-9]+)\s*[\.\:\-]?)?\s*নাম\s*:\s*([^\n\r]+)/g)];
     if (nameMatches.length > 0) {
       for (let i = 0; i < nameMatches.length; i++) {
         const startIdx = nameMatches[i].index || 0;
         const endIdx = i + 1 < nameMatches.length ? (nameMatches[i + 1].index || cleaned.length) : cleaned.length;
         const block = cleaned.substring(startIdx, endIdx);
-        const voter = parseSingleVoterBlock(block, docHeader, documentId, pdfFileName, pageNumber, nameMatches[i][1] || `${i + 1}`);
+        const voter = parseSingleVoterBlock(block, docHeader, documentId, pdfFileName, pageNumber, nameMatches[i][1] || `${i + 1}`, pageOcrConfidence);
         if (voter) results.push(voter);
       }
     }
@@ -155,14 +156,46 @@ export function parseVoterRecordsFromPage(
       continue;
     }
 
-    const voter = parseSingleVoterBlock(block, docHeader, documentId, pdfFileName, pageNumber, serial);
+    const voter = parseSingleVoterBlock(block, docHeader, documentId, pdfFileName, pageNumber, serial, pageOcrConfidence);
     if (voter) {
       results.push(voter);
     }
   }
 
+  // Layout check: on 3-column pages delivered in row-major order, each
+  // serial block holds only a name while that voter's number, parents and
+  // birth date appear after the following serials. If most blocks lack a
+  // voter number, re-parse by zipping the page's field sequences in order.
+  const withVoterNo = results.filter((v) => v.voter_number).length;
+  if (matches.length >= 3 && withVoterNo < matches.length * 0.6) {
+    const zipped = parseByFieldZip(cleaned, docHeader, documentId, pdfFileName, pageNumber, pageOcrConfidence);
+    const zippedWithNo = zipped.filter((v) => v.voter_number).length;
+    if (zipped.length >= results.length && zippedWithNo > withVoterNo) {
+      return zipped;
+    }
+  }
+
   return results;
 }
+
+const FIELD_LABEL_PATTERN = /(?:ভোটার\s*(?:নম্বর|নং)|পিতা|স্বামী|মাতা|পেশা|জন্ম\s*তারিখ|ঠিকানা)\s*:/;
+
+/**
+ * Read one field's value from a voter block: the text after its label,
+ * ending where the next field label begins (or at the end of the block).
+ * Line-based captures fail on these lists because OCR and pdf.js both
+ * deliver layouts where several voters share a single line (3-column
+ * pages), so a value must be bounded by labels, not by newlines.
+ */
+function extractFieldValue(block: string, labelPattern: RegExp): string {
+  const m = block.match(labelPattern);
+  if (!m || m.index === undefined) return '';
+  const rest = block.slice(m.index + m[0].length);
+  const cut = rest.search(FIELD_LABEL_PATTERN);
+  const raw = cut === -1 ? rest : rest.slice(0, cut);
+  return raw.replace(/\s+/g, ' ').trim();
+}
+
 
 /**
  * Parse an individual block containing a single voter's fields
@@ -173,62 +206,39 @@ function parseSingleVoterBlock(
   documentId: string,
   pdfFileName: string,
   pageNumber: number,
-  fallbackSerial: string
+  fallbackSerial: string,
+  pageOcrConfidence: number = 0.95
 ): DbVoter | null {
   // Extract serial number if present
   let serialNumber = fallbackSerial;
-  const serialMatch = block.match(/^([০-৯0-9]{1,5})\s*[\.\:\-]/);
+  const serialMatch = block.match(/^\s*([০-৯0-9]{1,5})\s*[\.\:\-]/);
   if (serialMatch) {
     serialNumber = serialMatch[1];
   }
 
-  // Extract Name: নাম\s*:\s*([^\n\r]+)
-  const nameMatch = block.match(/নাম\s*:\s*([^\n\r]+)/i);
-  if (!nameMatch) return null;
-  const name = nameMatch[1].replace(/ভোটার.*$/, '').trim();
+  const name = extractFieldValue(block, /নাম\s*:/);
   if (!name || name.length < 2) return null;
 
-  // Extract Voter Number: ভোটার\s*(?:নম্বর|নং)\s*:\s*([০-৯0-9]{8,20})/i
+  // Extract Voter Number: ভোটার (নম্বর|নং): 8-20 digits
   let voterNumber = '';
-  const voterNoMatch = block.match(/ভোটার\s*(?:নম্বর|নং|নńর)\s*:\s*([০-৯0-9]+)/i);
+  const voterNoMatch = block.match(/ভোটার\s*(?:নম্বর|নং)\s*:\s*([০-৯0-9]{8,20})/i);
   if (voterNoMatch) {
     voterNumber = voterNoMatch[1].trim();
   }
 
-  // Extract Father: পিতা\s*:\s*([^\n\r]+)/i or স্বামী\s*:\s*([^\n\r]+)/i
-  let fatherName = '';
-  const fatherMatch = block.match(/(?:পিতা|স্বামী|িপতা)\s*:\s*([^\n\r]+)/i);
-  if (fatherMatch) {
-    fatherName = fatherMatch[1].replace(/মাতা.*$/, '').trim();
-  }
+  const fatherName = extractFieldValue(block, /(?:পিতা|স্বামী)\s*:/);
+  const motherName = extractFieldValue(block, /মাতা\s*:/);
+  const occupation = extractFieldValue(block, /পেশা\s*:/).replace(/,\s*$/, '');
 
-  // Extract Mother: মাতা\s*:\s*([^\n\r]+)/i
-  let motherName = '';
-  const motherMatch = block.match(/মাতা\s*:\s*([^\n\r]+)/i);
-  if (motherMatch) {
-    motherName = motherMatch[1].replace(/(?:পেশা|জন্ম|ঠিকানা).*$/, '').trim();
-  }
-
-  // Extract Occupation: পেশা\s*:\s*([^,\n\r]+)/i
-  let occupation = '';
-  const occMatch = block.match(/(?:পেশা|Ïপশা)\s*:\s*([^,\n\r]+)/i);
-  if (occMatch) {
-    occupation = occMatch[1].replace(/জন্ম.*$/, '').trim();
-  }
-
-  // Extract Date of Birth: জন্ম\s*তারিখ\s*:\s*([০-৯0-9\/\-\.]+)/i
+  // Extract Date of Birth: জন্ম তারিখ: DD/MM/YYYY
   let dateOfBirth = '';
-  const dobMatch = block.match(/(?:জন্ম\s*তারিখ|জĥ\s*তািরখ)\s*:\s*([০-৯0-9\/\-\.]+)/i);
+  const dobMatch = block.match(/(?:জন্ম\s*তারিখ|জন্ম)\s*:?\s*([০-৯0-9]{1,2}[\/\-\.][০-৯0-9]{1,2}[\/\-\.][০-৯0-9]{2,4})/i);
   if (dobMatch) {
     dateOfBirth = dobMatch[1].trim();
   }
 
-  // Extract Address: ঠিকানা\s*:\s*([^\n\r]+(?:\n[^\n\r]+)?)/i
-  let address = '';
-  const addrMatch = block.match(/(?:ঠিকানা|িঠকানা)\s*:\s*([\s\S]+?)(?=\n\s*[০-৯0-9]+\.|$)/i);
-  if (addrMatch) {
-    address = addrMatch[1].replace(/\s+/g, ' ').trim();
-  }
+  const address = extractFieldValue(block, /ঠিকানা\s*:/);
+
 
   const id = `${documentId}_p${pageNumber}_s${serialNumber}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
 
@@ -277,7 +287,7 @@ function parseSingleVoterBlock(
     pdf_file_name: pdfFileName,
     page_number: pageNumber,
     original_text: block,
-    ocr_confidence: 0.95,
+    ocr_confidence: pageOcrConfidence,
     bounding_boxes: '',
     norm_name,
     norm_father,
@@ -288,4 +298,65 @@ function parseSingleVoterBlock(
     norm_all,
     created_at: new Date().toISOString()
   };
+}
+
+/**
+ * Extract every value of one field label on a page, in reading order.
+ */
+function extractFieldSequence(text: string, labelPattern: RegExp): string[] {
+  const values: string[] = [];
+  const re = new RegExp(labelPattern.source, 'g');
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text)) !== null) {
+    const rest = text.slice(m.index + m[0].length);
+    const cut = rest.search(FIELD_LABEL_PATTERN);
+    const raw = cut === -1 ? rest : rest.slice(0, cut);
+    values.push(raw.replace(/\s+/g, ' ').trim());
+  }
+  return values;
+}
+
+/**
+ * Row-major fallback parser: when a page's fields arrive grouped by field
+ * type across the 3 columns (all names, then all voter numbers, then all
+ * fathers...), the i-th value of each field belongs to the i-th voter.
+ * Each voter's fields are reassembled into a canonical block and parsed by
+ * the normal block parser, so normalization stays identical.
+ */
+function parseByFieldZip(
+  cleaned: string,
+  docHeader: DocumentHeaderInfo,
+  documentId: string,
+  pdfFileName: string,
+  pageNumber: number,
+  pageOcrConfidence: number
+): DbVoter[] {
+  const nameRe = /([০-৯0-9]{2,5})\s*[\.\:\-]?\s*নাম\s*:\s*([^\n\r]+?)(?=\s*[০-৯0-9]{2,5}\s*[\.\:\-]?\s*নাম\s*:|\s*(?:ভোটার|পিতা|স্বামী|মাতা|পেশা|ঠিকানা)\s*:|$)/gm;
+  const nameEntries = [...cleaned.matchAll(nameRe)];
+  if (nameEntries.length === 0) return [];
+
+  const voterNos = [...cleaned.matchAll(/ভোটার\s*(?:নম্বর|নং)\s*:\s*([০-৯0-9]{8,20})/g)].map((x) => x[1].trim());
+  if (voterNos.length !== nameEntries.length) return [];
+
+  const fathers = extractFieldSequence(cleaned, /(?:পিতা|স্বামী)\s*:/);
+  const mothers = extractFieldSequence(cleaned, /মাতা\s*:/);
+  const occupations = extractFieldSequence(cleaned, /পেশা\s*:/).map((v) => v.replace(/,\s*$/, ''));
+  const dobs = [...cleaned.matchAll(/(?:জন্ম\s*তারিখ|জন্ম)\s*:?\s*([০-৯0-9]{1,2}[\/\-\.][০-৯0-9]{1,2}[\/\-\.][০-৯0-9]{2,4})/g)].map((x) => x[1].trim());
+  const addresses = extractFieldSequence(cleaned, /ঠিকানা\s*:/);
+
+  const out: DbVoter[] = [];
+  for (let i = 0; i < nameEntries.length; i++) {
+    const serial = nameEntries[i][1];
+    const synth = [
+      `${serial}. নাম: ${nameEntries[i][2].trim()}`,
+      `ভোটার নং: ${voterNos[i]}`,
+      fathers[i] ? `পিতা: ${fathers[i]}` : '',
+      mothers[i] ? `মাতা: ${mothers[i]}` : '',
+      occupations[i] || dobs[i] ? `পেশা: ${occupations[i] || ''}${dobs[i] ? `,জন্ম তারিখ:${dobs[i]}` : ''}` : '',
+      addresses[i] ? `ঠিকানা: ${addresses[i]}` : ''
+    ].filter(Boolean).join('\n');
+    const voter = parseSingleVoterBlock(synth, docHeader, documentId, pdfFileName, pageNumber, serial, pageOcrConfidence);
+    if (voter) out.push(voter);
+  }
+  return out;
 }

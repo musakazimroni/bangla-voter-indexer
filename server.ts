@@ -140,6 +140,29 @@ async function startServer() {
     console.log('Sample data seeding is disabled (set ENABLE_SAMPLE_DATA=true to enable).');
   }
 
+  // Optional password gate: when SITE_PASSWORD is set in the environment,
+  // every page and API route requires HTTP Basic Auth. This is a personal
+  // site holding voter data, so it must not stay publicly open once shared.
+  const sitePassword = process.env.SITE_PASSWORD || '';
+  if (sitePassword) {
+    const siteUser = process.env.SITE_USER || 'admin';
+    app.use((req, res, next) => {
+      if (req.path === '/api/health') return next();
+      const header = req.headers.authorization || '';
+      const [scheme, encoded] = header.split(' ');
+      if (scheme === 'Basic' && encoded) {
+        const decoded = Buffer.from(encoded, 'base64').toString('utf8');
+        const sep = decoded.indexOf(':');
+        if (sep !== -1 && decoded.slice(0, sep) === siteUser && decoded.slice(sep + 1) === sitePassword) {
+          return next();
+        }
+      }
+      res.set('WWW-Authenticate', 'Basic realm="Voter Search"');
+      return res.status(401).send('Login required');
+    });
+    console.log('SITE_PASSWORD is set: password gate enabled.');
+  }
+
   app.get('/api/health', (req, res) => {
     res.json({
       status: 'ok',
@@ -389,6 +412,8 @@ async function startServer() {
         dateOfBirth: req.query.dateOfBirth as string,
         voterNumber: req.query.voterNumber as string,
         query: req.query.query as string,
+        district: req.query.district as string,
+        gender: req.query.gender as string,
         upazila: req.query.upazila as string,
         union: (req.query.union || req.query.unionName) as string,
         village: (req.query.village || req.query.voterArea) as string,
@@ -400,6 +425,60 @@ async function startServer() {
       res.json(searchVoters(params));
     } catch (err: any) {
       console.error('Search API error:', err);
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Area browse: step-by-step district -> upazila -> union -> village lists
+  // with voter counts, optionally split by gender (male/female Drive lists).
+  app.get('/api/browse', (req, res) => {
+    try {
+      const district = ((req.query.district as string) || '').trim();
+      const upazila = ((req.query.upazila as string) || '').trim();
+      const union = ((req.query.union || req.query.unionName) as string || '').trim();
+      const gender = ((req.query.gender as string) || '').trim();
+      const join = gender
+        ? 'JOIN drive_sources ds ON ds.document_id = v.document_id AND ds.source_type = ?'
+        : '';
+      const head: string[] = gender ? [gender] : [];
+
+      let level = 'districts';
+      let rows: unknown[] = [];
+      if (!district) {
+        rows = db.prepare(`
+          SELECT v.district AS name, COUNT(*) AS count
+          FROM voters v ${join}
+          WHERE v.district <> ''
+          GROUP BY v.district ORDER BY count DESC
+        `).all(...head);
+      } else if (!upazila) {
+        level = 'upazilas';
+        rows = db.prepare(`
+          SELECT v.upazila AS name, COUNT(*) AS count
+          FROM voters v ${join}
+          WHERE v.district = ? AND v.upazila <> ''
+          GROUP BY v.upazila ORDER BY count DESC
+        `).all(...head, district);
+      } else if (!union) {
+        level = 'unions';
+        rows = db.prepare(`
+          SELECT v.union_name AS name, COUNT(*) AS count
+          FROM voters v ${join}
+          WHERE v.district = ? AND v.upazila = ? AND v.union_name <> ''
+          GROUP BY v.union_name ORDER BY count DESC
+        `).all(...head, district, upazila);
+      } else {
+        level = 'villages';
+        rows = db.prepare(`
+          SELECT v.voter_area AS name, v.ward AS ward, COUNT(*) AS count
+          FROM voters v ${join}
+          WHERE v.district = ? AND v.upazila = ? AND v.union_name = ? AND v.voter_area <> ''
+          GROUP BY v.voter_area, v.ward ORDER BY count DESC
+        `).all(...head, district, upazila, union);
+      }
+      res.json({ level, district, upazila, union, gender, items: rows });
+    } catch (err: any) {
+      console.error('Browse API error:', err);
       res.status(500).json({ error: err.message });
     }
   });
@@ -428,6 +507,8 @@ async function startServer() {
         dateOfBirth: req.query.dateOfBirth as string,
         voterNumber: req.query.voterNumber as string,
         query: req.query.query as string,
+        district: req.query.district as string,
+        gender: req.query.gender as string,
         upazila: req.query.upazila as string,
         union: (req.query.union || req.query.unionName) as string,
         village: (req.query.village || req.query.voterArea) as string,
@@ -471,6 +552,11 @@ async function startServer() {
         dateOfBirth: req.query.dateOfBirth as string,
         voterNumber: req.query.voterNumber as string,
         query: req.query.query as string,
+        district: req.query.district as string,
+        gender: req.query.gender as string,
+        upazila: req.query.upazila as string,
+        union: (req.query.union || req.query.unionName) as string,
+        village: (req.query.village || req.query.voterArea) as string,
         searchMode: (req.query.searchMode as 'exact' | 'partial' | 'fuzzy') || 'partial',
         page: 1,
         limit: 10000
