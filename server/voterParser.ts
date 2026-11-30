@@ -78,21 +78,35 @@ export function cleanBengaliOcrArtifacts(raw: string): string {
 /**
  * Extract document header metadata from page text
  */
+/**
+ * Bound a header value: on single-line text (pdf.js joins a whole page
+ * into one line) a capture can otherwise swallow the rest of the header
+ * and the first voter block. Cut at the next header keyword and cap.
+ */
+function cleanHeaderValue(v: string): string {
+  return v
+    .split(/উপজেলা|ইউনিয়ন|ওয়ার্ড|ডাকঘর|পোস্টকোড|ভোটার\s*এলাকা|জেলা/)[0]
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 50);
+}
+
+
 export function extractDocumentHeader(text: string): DocumentHeaderInfo {
   const cleaned = cleanBengaliOcrArtifacts(text);
   const info: DocumentHeaderInfo = {};
 
   // District: জেলা: [value]
   const distMatch = cleaned.match(/জেলা\s*:\s*([^\n\r,]+)/i);
-  if (distMatch) info.district = distMatch[1].trim();
+  if (distMatch) info.district = cleanHeaderValue(distMatch[1]);
 
   // Upazila/Thana: উপজেলা/থানা\s*:\s*([^\n\r,]+)
   const upaMatch = cleaned.match(/উপজেলা(?:\/থানা)?\s*:\s*([^\n\r,]+)/i);
-  if (upaMatch) info.upazila = upaMatch[1].trim();
+  if (upaMatch) info.upazila = cleanHeaderValue(upaMatch[1]);
 
   // Union: ইউনিয়ন/ওয়ার্ড/ক্যাঃ বোঃ\s*:\s*([^\n\r,]+)
   const unionMatch = cleaned.match(/ইউনিয়ন(?:\/[^\:]+)?\s*:\s*([^\n\r,]+)/i);
-  if (unionMatch) info.unionName = unionMatch[1].trim();
+  if (unionMatch) info.unionName = cleanHeaderValue(unionMatch[1]);
 
   // Ward: ওয়ার্ড নম্বর\s*(?:\([^\)]+\))?\s*:\s*([০-৯0-9]+)/i
   const wardMatch = cleaned.match(/ওয়ার্ড\s*নম্বর[^\:]*:\s*([০-৯0-9]+)/i);
@@ -100,7 +114,7 @@ export function extractDocumentHeader(text: string): DocumentHeaderInfo {
 
   // Voter Area: ভোটার এলাকার নাম\s*:\s*([^\n\r,]+)
   const areaMatch = cleaned.match(/ভোটার\s*এলাকার\s*নাম\s*:\s*([^\n\r,]+)/i);
-  if (areaMatch) info.voterArea = areaMatch[1].trim();
+  if (areaMatch) info.voterArea = cleanHeaderValue(areaMatch[1]);
 
   // Voter Area Code: ভোটার এলাকার নম্বর\s*:\s*([০-৯0-9]+)/i
   const codeMatch = cleaned.match(/ভোটার\s*এলাকার\s*(?:কোড|নম্বর|নং)\s*:\s*([০-৯0-9]+)/i);

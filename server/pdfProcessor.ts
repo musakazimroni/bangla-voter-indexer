@@ -130,6 +130,14 @@ export function isTextScannedOrCorrupted(text: string): boolean {
   const garbledWords = (text.match(/ভাটার|তািলকা|যেশার|কিমশন|িনবাচন/g) || []).length;
   if (misplacedVowelSigns >= 15 || garbledWords >= 3) return true;
 
+  // Second corruption style found in other EC print batches: the labels
+  // survive but name glyphs are substituted with Latin-1 / Latin Extended
+  // junk characters (e.g. "আļাস", "সাহারন Ïনছা", "শাশÎা"). Such characters
+  // never occur in genuine Bengali or English text, so even a few of them
+  // prove the text layer is corrupt and the page must go to OCR.
+  const junkGlyphs = (text.match(/[\u00C0-\u00FF\u0100-\u017F\u0192\u01E4\u01E5]/g) || []).length;
+  if (junkGlyphs >= 3) return true;
+
   return false;
 }
 
