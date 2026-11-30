@@ -419,7 +419,22 @@ const DRIVE_SYNC_BATCH_SIZE = Math.max(
   Number(process.env.DRIVE_SYNC_BATCH_SIZE || 100000)
 );
 
+// Drive auto-sync is DISABLED (2026-11-30): the Election Commission PDFs
+// ship a broken text layer, and the server-side OCR (tesseract.js) does not
+// run reliably on the free instance, so server-side sync only produced
+// garbled records. Indexing now happens in the local OCR worker, which
+// uploads PDFs whose text layer is clean OCR text for the server parser.
+// To re-enable server sync, set this to true and redeploy.
+const DRIVE_SYNC_ENABLED = false;
+
 export async function syncGoogleDriveFolders() {
+  if (!DRIVE_SYNC_ENABLED) {
+    return {
+      configured: true,
+      running: false,
+      message: 'Drive sync বন্ধ আছে — লোকাল OCR ওয়ার্কার দিয়ে ইনডেক্সিং হচ্ছে।'
+    };
+  }
   if (!isDriveSyncConfigured()) {
     return {
       configured: false,
