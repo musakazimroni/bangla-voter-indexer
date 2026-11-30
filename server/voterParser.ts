@@ -120,6 +120,15 @@ export function extractDocumentHeader(text: string): DocumentHeaderInfo {
   const codeMatch = cleaned.match(/ভোটার\s*এলাকার\s*(?:কোড|নম্বর|নং)\s*:\s*([০-৯0-9]+)/i);
   if (codeMatch) info.voterAreaCode = codeMatch[1].trim();
 
+  // Guard: on single-line text a label regex can jump across the header
+  // and capture the publication date (e.g. union = "২৪/১১/২০২৫" for
+  // pourashava areas whose union cell is empty). A date is never a valid
+  // area name — drop any field that contains one.
+  for (const k of Object.keys(info) as (keyof DocumentHeaderInfo)[]) {
+    const v = info[k];
+    if (v && /[০-৯0-9]{2}\/[০-৯0-9]{2}\/[০-৯0-9]{4}/.test(v)) delete info[k];
+  }
+
   return info;
 }
 
