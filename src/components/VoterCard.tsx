@@ -30,14 +30,12 @@ export const VoterCard: React.FC<VoterCardProps> = ({ voter, onOpenPdf, onFindFa
     }
   };
 
-  const confidencePercent = Math.round((voter.ocrConfidence || 1) * 100);
-
   return (
     <div className="bg-white rounded-xl border border-slate-200 shadow-xs hover:shadow-md transition-all p-5 flex flex-col justify-between">
       <div>
-        {/* Top bar: Serial & OCR Confidence */}
-        <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-100">
-          <div className="flex items-center space-x-2">
+        {/* Top bar: Serial & Area Code */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-100">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 text-xs font-bold border border-emerald-200">
               ক্রমিক: {voter.serialNumber || '—'}
             </span>
@@ -46,20 +44,6 @@ export const VoterCard: React.FC<VoterCardProps> = ({ voter, onOpenPdf, onFindFa
                 এলাকা কোড: {voter.voterAreaCode}
               </span>
             )}
-          </div>
-
-          <div className="flex items-center space-x-1.5">
-            <span
-              className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${
-                confidencePercent >= 90
-                  ? 'bg-green-50 text-green-700 border border-green-200'
-                  : 'bg-amber-50 text-amber-700 border border-amber-200'
-              }`}
-              title="OCR নির্ভুলতার মাত্রা"
-            >
-              <Sparkles className="w-3 h-3 mr-1" />
-              OCR নির্ভুলতা: {confidencePercent}%
-            </span>
           </div>
         </div>
 

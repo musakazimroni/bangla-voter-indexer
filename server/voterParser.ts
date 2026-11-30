@@ -85,7 +85,7 @@ export function cleanBengaliOcrArtifacts(raw: string): string {
  */
 function cleanHeaderValue(v: string): string {
   return v
-    .split(/উপজেলা|ইউনিয়ন|ওয়ার্ড|ডাকঘর|পোস্টকোড|ভোটার\s*এলাকা|জেলা/)[0]
+    .split(/সিটি কর্পোরেশন|পৌরসভা|উপজেলা|ইউনিয়ন|ওয়ার্ড|ডাকঘর|পোস্টকোড|ভোটার\s*এলাকা|জেলা/)[0]
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 50);
