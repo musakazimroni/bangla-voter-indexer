@@ -81,7 +81,8 @@ export function searchVoters(params: SearchParams): {
   // Check if at least one search field is provided
   const hasCriteria = Boolean(
     normName || normFather || normMother || normDob || normVoterNo || normQuery ||
-    params.documentId || params.upazila || params.union || params.village
+    params.documentId || params.district || params.gender ||
+    params.upazila || params.union || params.village
   );
   if (!hasCriteria) {
     // If no search criteria, return recent records
