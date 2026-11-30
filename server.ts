@@ -479,44 +479,49 @@ async function startServer() {
       const upazila = ((req.query.upazila as string) || '').trim();
       const union = ((req.query.union || req.query.unionName) as string || '').trim();
       const gender = ((req.query.gender as string) || '').trim();
-      const join = gender
-        ? 'JOIN drive_sources ds ON ds.document_id = v.document_id AND ds.source_type = ?'
-        : '';
-      const head: string[] = gender ? [gender] : [];
+      // Gender comes from the source list filename (male/female EC PDFs),
+      // which every record carries — works for uploads and Drive docs alike.
+      const gPattern = gender === 'পুরুষ' || gender.toLowerCase() === 'male'
+        ? '%_male_%'
+        : gender === 'মহিলা' || gender.toLowerCase() === 'female'
+          ? '%_female_%'
+          : '';
+      const genderWhere = gPattern ? 'AND v.pdf_file_name LIKE ?' : '';
+      const tail: string[] = gPattern ? [gPattern] : [];
 
       let level = 'districts';
       let rows: unknown[] = [];
       if (!district) {
         rows = db.prepare(`
           SELECT v.district AS name, COUNT(*) AS count
-          FROM voters v ${join}
-          WHERE v.district <> ''
+          FROM voters v
+          WHERE v.district <> '' ${genderWhere}
           GROUP BY v.district ORDER BY count DESC
-        `).all(...head);
+        `).all(...tail);
       } else if (!upazila) {
         level = 'upazilas';
         rows = db.prepare(`
           SELECT v.upazila AS name, COUNT(*) AS count
-          FROM voters v ${join}
-          WHERE v.district = ? AND v.upazila <> ''
+          FROM voters v
+          WHERE v.district = ? AND v.upazila <> '' ${genderWhere}
           GROUP BY v.upazila ORDER BY count DESC
-        `).all(...head, district);
+        `).all(district, ...tail);
       } else if (!union) {
         level = 'unions';
         rows = db.prepare(`
           SELECT v.union_name AS name, COUNT(*) AS count
-          FROM voters v ${join}
-          WHERE v.district = ? AND v.upazila = ? AND v.union_name <> ''
+          FROM voters v
+          WHERE v.district = ? AND v.upazila = ? AND v.union_name <> '' ${genderWhere}
           GROUP BY v.union_name ORDER BY count DESC
-        `).all(...head, district, upazila);
+        `).all(district, upazila, ...tail);
       } else {
         level = 'villages';
         rows = db.prepare(`
           SELECT v.voter_area AS name, v.ward AS ward, COUNT(*) AS count
-          FROM voters v ${join}
-          WHERE v.district = ? AND v.upazila = ? AND v.union_name = ? AND v.voter_area <> ''
+          FROM voters v
+          WHERE v.district = ? AND v.upazila = ? AND v.union_name = ? AND v.voter_area <> '' ${genderWhere}
           GROUP BY v.voter_area, v.ward ORDER BY count DESC
-        `).all(...head, district, upazila, union);
+        `).all(district, upazila, union, ...tail);
       }
       res.json({ level, district, upazila, union, gender, items: rows });
     } catch (err: any) {

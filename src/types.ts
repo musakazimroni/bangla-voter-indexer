@@ -36,9 +36,11 @@ export interface SearchFilters {
   page?: number;
   limit?: number;
   documentId?: string;
+  district?: string;
   upazila?: string;
   union?: string;
   village?: string;
+  gender?: string;
 }
 
 export interface SearchResponse {

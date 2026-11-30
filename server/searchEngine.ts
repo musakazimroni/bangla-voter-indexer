@@ -1,6 +1,18 @@
 import { db, DbVoter } from './db.ts';
 import { normalizeBengaliText, normalizeDate, bengaliToEnglishDigits, isFuzzyMatch } from './bengaliNormalizer.ts';
 
+// Gender is a property of the source list file itself: EC publishes separate
+// male/female PDFs named "..._male_without_photo_..." / "..._female_...".
+// Deriving it from pdf_file_name works for every record, however it was
+// ingested (Drive sync or worker upload). '_male_' cannot match '_female_'
+// because the underscore anchor differs.
+export function genderFilePattern(gender?: string): string | null {
+  const g = (gender || '').trim();
+  if (g === 'পুরুষ' || g.toLowerCase() === 'male') return '%_male_%';
+  if (g === 'মহিলা' || g.toLowerCase() === 'female') return '%_female_%';
+  return null;
+}
+
 export interface SearchParams {
   name?: string;
   fatherName?: string;
@@ -120,9 +132,10 @@ export function searchVoters(params: SearchParams): {
     sqlParams.push(`%${params.district.trim()}%`);
   }
 
-  if (params.gender) {
-    whereClauses.push('document_id IN (SELECT document_id FROM drive_sources WHERE source_type = ? AND document_id IS NOT NULL)');
-    sqlParams.push(params.gender);
+  const genderPattern = genderFilePattern(params.gender);
+  if (genderPattern) {
+    whereClauses.push('pdf_file_name LIKE ?');
+    sqlParams.push(genderPattern);
   }
 
   if (params.upazila) {
@@ -489,9 +502,10 @@ function executeFtsSearch(
     clauses.push('(v.voter_area LIKE ? OR v.address LIKE ?)');
     sqlParams.push(`%${params.village.trim()}%`, `%${params.village.trim()}%`);
   }
-  if (params.gender) {
-    clauses.push('v.document_id IN (SELECT document_id FROM drive_sources WHERE source_type = ? AND document_id IS NOT NULL)');
-    sqlParams.push(params.gender);
+  const ftsGenderPattern = genderFilePattern(params.gender);
+  if (ftsGenderPattern) {
+    clauses.push('v.pdf_file_name LIKE ?');
+    sqlParams.push(ftsGenderPattern);
   }
   if (norms.normFather) {
     clauses.push('v.norm_father LIKE ?');

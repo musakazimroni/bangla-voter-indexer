@@ -32,9 +32,11 @@ const INITIAL_FILTERS: SearchFilters = {
   dateOfBirth: '',
   voterNumber: '',
   query: '',
+  district: '',
   upazila: '',
   union: '',
   village: '',
+  gender: '',
   searchMode: 'partial',
   page: 1,
   limit: 20
@@ -114,6 +116,8 @@ export default function App() {
       if (f.dateOfBirth) queryParams.set('dateOfBirth', f.dateOfBirth.trim());
       if (f.voterNumber) queryParams.set('voterNumber', f.voterNumber.trim());
       if (f.query) queryParams.set('query', f.query.trim());
+      if (f.district) queryParams.set('district', f.district.trim());
+      if (f.gender) queryParams.set('gender', f.gender.trim());
       if (f.upazila) queryParams.set('upazila', f.upazila.trim());
       if (f.union) queryParams.set('union', f.union.trim());
       if (f.village) queryParams.set('village', f.village.trim());
@@ -135,14 +139,16 @@ export default function App() {
     }
   };
 
-  // Initial auto-search on mount to showcase sample data immediately
-  useEffect(() => {
-    executeSearch(INITIAL_FILTERS);
-  }, []);
-
+  // No automatic listing on load: the voter list appears only after the
+  // user picks an area (district/upazila/union/village/gender cascade) or
+  // runs a name/family search — never as one giant unfiltered dump.
   const handleClearFilters = () => {
     setFilters(INITIAL_FILTERS);
-    executeSearch(INITIAL_FILTERS);
+    setResults([]);
+    setTotalResults(0);
+    setTotalPages(1);
+    setSearchTimeMs(0);
+    setHasSearched(false);
   };
 
   const handlePageChange = (newPage: number) => {
@@ -197,7 +203,22 @@ export default function App() {
               onClear={handleClearFilters}
             />
 
+            {/* Before any selection: guidance instead of a giant list */}
+            {!hasSearched && !isLoading && (
+              <div className="bg-white rounded-2xl border border-emerald-200 p-8 sm:p-10 text-center max-w-xl mx-auto">
+                <div className="w-14 h-14 rounded-2xl bg-emerald-50 text-emerald-600 mx-auto flex items-center justify-center mb-3">
+                  <Layers className="w-7 h-7" />
+                </div>
+                <h3 className="text-base font-bold text-slate-900">আগে এলাকা বেছে নিন</h3>
+                <p className="text-sm text-slate-500 mt-1.5 leading-relaxed">
+                  ওপরের তালিকা থেকে জেলা, উপজেলা, ইউনিয়ন ও গ্রাম একে একে বেছে নিন — তালিকায় শুধু সেই এলাকার ভোটাররাই আসবে।
+                  অথবা নাম, পিতা-মাতার নাম বা ভোটার নম্বর লিখে সরাসরি খুঁজুন।
+                </p>
+              </div>
+            )}
+
             {/* Results Banner & Controls */}
+            {hasSearched && (
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-white px-5 py-3.5 rounded-xl border border-slate-200 shadow-xs">
               <div className="flex items-center space-x-2 text-sm text-slate-700">
                 <span className="font-bold text-slate-900">
@@ -221,6 +242,8 @@ export default function App() {
                       dateOfBirth: filters.dateOfBirth || '',
                       voterNumber: filters.voterNumber || '',
                       query: filters.query || '',
+                      district: filters.district || '',
+                      gender: filters.gender || '',
                       upazila: filters.upazila || '',
                       union: filters.union || '',
                       village: filters.village || '',
@@ -235,9 +258,10 @@ export default function App() {
                 </div>
               )}
             </div>
+            )}
 
             {/* Results List / Grid */}
-            {isLoading ? (
+            {!hasSearched ? null : isLoading ? (
               <div className="py-16 text-center text-slate-500">
                 <div className="w-8 h-8 border-3 border-emerald-600 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
                 <p className="text-sm font-medium">ইনডেক্স থেকে ভোটার রেকর্ড খোঁজা হচ্ছে...</p>
@@ -255,7 +279,7 @@ export default function App() {
                   onClick={handleClearFilters}
                   className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700"
                 >
-                  ফিল্টার পরিষ্কার করে সব রেকর্ড দেখুন
+                  ফিল্টার মুছে আবার এলাকা বেছে নিন
                 </button>
               </div>
             ) : (

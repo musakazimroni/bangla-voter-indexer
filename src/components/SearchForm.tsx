@@ -105,59 +105,28 @@ const DateOfBirthSelect: React.FC<{ value: string; onChange: (val: string) => vo
   );
 };
 
-// ডাটাবেস
-const locationData: any = {
-  "ঝিকরগাছা": {
-    "বাঁকড়া (BANKRA)": [], "গদখালী (GADKHALI)": [], "গঙ্গানন্দপুর (GANGANANDAPUR)": [],
-    "হাজিরবাগ (HAJIRBAGH)": [], "ঝিকরগাছা (JHIKARGACHHA)": [], "মাগুরা (MAGURA)": [],
-    "নাভারণ (NABHARAN)": [], "নির্বাসখোলা (NIBASKHOLA)": [], "পানিসারা (PANISARA)": [],
-    "পৌরসভা (POROSHOVA)": [], "শংকরপুর (SHANKARPUR)": [], "শিমুলিয়া (SHIMULIA)": []
-  },
-  "মনিরামপুর": {
-    "ভোজগাতী (BHOJGATI)": [], "চালুয়াহাটী (CHALUAHATI)": [], "ঢাকুরিয়া (DHAKURIA)": [],
-    "দুর্বাডাঙ্গা (DURBADANGA)": [], "হরিদাসকাটি (HARIDASKATI)": [], "হরিহরনগর (HARIHARNAGAR)": [],
-    "ঝাঁপা (JHANPA)": [], "কাশিমপুর (KASHIMNAGAR)": [], "খানপুর (KHANPUR)": [], "খেদাপাড়া (KHEDA PARA)": [],
-    "কুলটিয়া (KULTIA)": [], "মণিরামপুর (MANIRAMPUR)": [], "মনোহরপুর (MANOHARPUR)": [],
-    "মশিম্নগর (MASWIMNAGAR)": [], "নেহালপুর (NEHALPUR)": [], "রোহিতা (ROHITA)": [], "শ্যামকুড় (SHYAMKUR)": [],
-    "ওয়ার্ড ০১ (WARD NO-01)": [], "ওয়ার্ড ০২ (WARD NO-02)": [], "ওয়ার্ড ০৩ (WARD NO-03)": [],
-    "ওয়ার্ড ০৪ (WARD NO-04)": [], "ওয়ার্ড ০৫ (WARD NO-05)": [], "ওয়ার্ড ০৬ (WARD NO-06)": [],
-    "ওয়ার্ড ০৭ (WARD NO-07)": [], "ওয়ার্ড ০৮ (WARD NO-08)": [], "ওয়ার্ড ০৯ (WARD NO-09)": []
-  },
-  "কেশবপুর": {
-    "বিদ্যানন্দকাটি (BIDYANANDAKATI)": [], "গৌরিঘোনা (GAURIGHONA)": [], "হাসানপুর (HASANPUR)": [],
-    "কেশবপুর (KESHABPUR)": [], "মজিদপুর (MAJIDPUR)": [], "মঙ্গলকোট (MANGALKOT)": [],
-    "পাঁজিয়া (PANJIA)": [], "সাগরদাঁড়ি (SAGARDARI)": [], "সাতবাড়িয়া (SATBARIA)": [],
-    "সুফলাকাটি (SUFALAKATI)": [], "ত্রিমোহিনী (TRIMOHINI)": [],
-    "ওয়ার্ড ০১ (WARD NO-01)": [], "ওয়ার্ড ০২ (WARD NO-02)": [], "ওয়ার্ড ০৩ (WARD NO-03)": [],
-    "ওয়ার্ড ০৪ (WARD NO-04)": [], "ওয়ার্ড ০৫ (WARD NO-05)": [], "ওয়ার্ড ০৬ (WARD NO-06)": [],
-    "ওয়ার্ড ০৭ (WARD NO-07)": [], "ওয়ার্ড ০৮ (WARD NO-08)": [], "ওয়ার্ড ০৯ (WARD NO-09)": []
-  },
-  "চৌগাছা": {
-    "ফুলসারা (1. PHULSARA)": [], "পাশাপোল (2. PASHAPOLE)": [], "সিংহঝুলী (3. SINGHAJHULI)": [],
-    "ধূলিয়ানী (4. DHULIANI)": [], "চৌগাছা (5. CHAUGACHHA)": [], "জগদীশপুর (6. JAGADISHPUR)": [],
-    "পাতিবিলা (7. PATIBILA)": [], "হাকিমপুর (8. HAKIMPUR)": [], "স্বরূপদাহ (9. SWARUPDAHA)": [],
-    "নারায়ণপুর (10. NARAYANPUR)": [], "শুকপুকুরিয়া (11. SUKPUKHURIA)": [], "পৌরসভা (POUROSHOVA)": []
-  },
-  "শার্শা": {
-    "বাগআঁচড়া (BAGACHRA)": [], "বাহাদুরপুর (BAHADURPUR)": [], "বেনাপোল (BENAPOLE)": [],
-    "ডিহি (DIHI)": [], "গোগা (GOGA)": [], "কায়বা (KAYBA)": [],
-    "লক্ষণপুর (LAKSHMANPUR)": [], "নিজামপুর (NIZAMPUR)": [], "পুটখালী (PUTKHALI)": [],
-    "শার্শা (SHARSHA)": [], "উলাশী (ULASHI)": [],
-    "ওয়ার্ড ০১ (WARD NO-01)": [], "ওয়ার্ড ০২ (WARD NO-02)": [], "ওয়ার্ড ০৩ (WARD NO-03)": [],
-    "ওয়ার্ড ০৪ (WARD NO-04)": [], "ওয়ার্ড ০৫ (WARD NO-05)": [], "ওয়ার্ড ০৬ (WARD NO-06)": [],
-    "ওয়ার্ড ০৭ (WARD NO-07)": [], "ওয়ার্ড ০৮ (WARD NO-08)": [], "ওয়ার্ড ০৯ (WARD NO-09)": []
-  },
-  "যশোর সদর": {
-    "আরবপুর (ARABPUR)": [], "চাঁচড়া (CHANCHRA)": [], "চূড়ামনকাটি (CHURAMANKATI)": [],
-    "দেয়াড়া (DEARA)": ["তেঘরিয়া", "হাকিমপুর"], "ফতেপুর (FATHEPUR)": [], "হৈবতপুর (HAIBATPUR)": [], "ইছালী (ICHHALI)": [],
-    "যশোর ক্যান্টনমেন্ট (JESSORE CANTONMENT)": [], "কচুয়া (KACHUA)": [], "কাশিমপুর (KASHIMPUR)": [],
-    "লেবুতলা (LEBUTALA)": [], "নরেন্দ্রপুর (NARENDRAPUR)": [], "নওয়াপাড়া (NOAPARA)": [],
-    "রামনগর (RAMNAGAR)": [], "উপশহর (UPASAHAR)": [],
-    "ওয়ার্ড ০১ (WARD NO-01)": [], "ওয়ার্ড ০২ (WARD NO-02)": [], "ওয়ার্ড ০৩ (WARD NO-03)": [],
-    "ওয়ার্ড ০৪ (WARD NO-04)": [], "ওয়ার্ড ০৫ (WARD NO-05)": [], "ওয়ার্ড ০৬ (WARD NO-06)": [],
-    "ওয়ার্ড ০৭ (WARD NO-07)": [], "ওয়ার্ড ০৮ (WARD NO-08)": [], "ওয়ার্ড ০৯ (WARD NO-09)": []
+// এলাকার তালিকা এখন আর হাতে-লেখা নয়: জেলা → উপজেলা → ইউনিয়ন → গ্রাম
+// ধাপগুলো সার্ভারের /api/browse থেকে আসল ইনডেক্স করা ডেটা অনুযায়ী নিজে
+// নিজে সাজে, সঙ্গে প্রতিটা এলাকার ভোটার সংখ্যাসহ।
+const API_BASE = 'https://bangla-voter-indexer.onrender.com';
+
+interface BrowseItem {
+  name: string;
+  count: number;
+  ward?: string;
+}
+
+async function fetchBrowse(params: Record<string, string>): Promise<BrowseItem[]> {
+  try {
+    const qs = new URLSearchParams(params).toString();
+    const res = await fetch(`${API_BASE}/api/browse?${qs}`);
+    if (!res.ok) return [];
+    const data = await res.json();
+    return data.items || [];
+  } catch {
+    return [];
   }
-};
+}
 
 interface SearchFormProps {
   filters: SearchFilters;
@@ -182,7 +151,7 @@ export const SearchForm: React.FC<SearchFormProps> = ({ filters, setFilters, onS
     const updated: SearchFilters = {
       ...filters,
       name: '', fatherName: '', motherName: '', dateOfBirth: '', voterNumber: '', query: '',
-      upazila: '', union: '', village: '', page: 1,
+      district: '', upazila: '', union: '', village: '', gender: '', page: 1,
       ...preset
     };
     
@@ -191,14 +160,55 @@ export const SearchForm: React.FC<SearchFormProps> = ({ filters, setFilters, onS
     onSearch(updated);
   };
 
+  // --- এলাকা ক্যাসকেড: /api/browse থেকে লাইভ তালিকা ---
+  const [districts, setDistricts] = useState<BrowseItem[]>([]);
+  const [upazilas, setUpazilas] = useState<BrowseItem[]>([]);
+  const [unions, setUnions] = useState<BrowseItem[]>([]);
+  const [villages, setVillages] = useState<BrowseItem[]>([]);
+
+  useEffect(() => {
+    fetchBrowse({}).then(setDistricts);
+  }, []);
+
+  useEffect(() => {
+    if (filters.district) fetchBrowse({ district: filters.district }).then(setUpazilas);
+    else setUpazilas([]);
+  }, [filters.district]);
+
+  useEffect(() => {
+    if (filters.district && filters.upazila) {
+      fetchBrowse({ district: filters.district, upazila: filters.upazila }).then(setUnions);
+    } else setUnions([]);
+  }, [filters.district, filters.upazila]);
+
+  useEffect(() => {
+    if (filters.district && filters.upazila && filters.union) {
+      fetchBrowse({ district: filters.district, upazila: filters.upazila, union: filters.union }).then(setVillages);
+    } else setVillages([]);
+  }, [filters.district, filters.upazila, filters.union]);
+
+  // এলাকার যেকোনো ধাপ বাছলেই নিচের ধাপগুলো মুছে যায় এবং সাথে সাথে
+  // শুধু সেই এলাকার তালিকা দেখানো হয়।
+  const handleAreaChange = (field: 'district' | 'upazila' | 'union' | 'village' | 'gender', value: string) => {
+    const updated: SearchFilters = { ...filters, page: 1 };
+    if (field === 'district') {
+      updated.district = value; updated.upazila = ''; updated.union = ''; updated.village = '';
+    } else if (field === 'upazila') {
+      updated.upazila = value; updated.union = ''; updated.village = '';
+    } else if (field === 'union') {
+      updated.union = value; updated.village = '';
+    } else if (field === 'village') {
+      updated.village = value;
+    } else if (field === 'gender') {
+      updated.gender = value;
+    }
+    setFilters(updated);
+    onSearch(updated);
+  };
+
+  const currentDistrict = filters.district || '';
   const currentUpazila = filters.upazila || '';
   const currentUnion = filters.union || '';
-  
-  const unionFullKey = currentUpazila && currentUnion 
-    ? Object.keys(locationData[currentUpazila] || {}).find(k => k.split(' (')[0] === currentUnion)
-    : null;
-    
-  const villageList = unionFullKey ? locationData[currentUpazila][unionFullKey] : [];
 
   return (
     <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
@@ -236,53 +246,95 @@ export const SearchForm: React.FC<SearchFormProps> = ({ filters, setFilters, onS
 
       <form onSubmit={handleFormSubmit} className="p-6 space-y-5">
         
-        {/* --- উপজেলা, ইউনিয়ন এবং গ্রাম ড্রপডাউন --- */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pb-4 border-b border-slate-100">
-          <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-slate-700 flex items-center">
-              <MapPin className="w-3.5 h-3.5 mr-1 text-emerald-600" /> উপজেলা 
-            </label>
-            <select
-              value={currentUpazila}
-              onChange={(e) => setFilters(prev => ({ ...prev, upazila: e.target.value, union: '', village: '', page: 1 }))}
-              className="w-full pl-3.5 pr-8 py-2.5 text-sm bg-slate-50 border border-emerald-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-emerald-500 transition-all text-slate-900"
-            >
-              <option value="">-- সব উপজেলা --</option>
-              {Object.keys(locationData).map(upazila => <option key={upazila} value={upazila}>{upazila}</option>)}
-            </select>
-          </div>
+        {/* --- এলাকা ক্যাসকেড: জেলা → উপজেলা → ইউনিয়ন → গ্রাম → লিঙ্গ --- */}
+        <div className="pb-4 border-b border-slate-100">
+          <p className="text-xs text-slate-500 mb-3">
+            এলাকা ধাপে ধাপে বেছে নিন — তালিকায় শুধু বেছে নেওয়া এলাকার ভোটাররাই আসবে। বন্ধনীতে ওই এলাকার মোট ভোটার সংখ্যা।
+          </p>
+          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-4">
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-slate-700 flex items-center">
+                <MapPin className="w-3.5 h-3.5 mr-1 text-emerald-600" /> জেলা
+              </label>
+              <select
+                value={currentDistrict}
+                onChange={(e) => handleAreaChange('district', e.target.value)}
+                className="w-full pl-3.5 pr-8 py-2.5 text-sm bg-slate-50 border border-emerald-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-emerald-500 transition-all text-slate-900"
+              >
+                <option value="">-- জেলা বেছে নিন --</option>
+                {districts.map((d) => (
+                  <option key={d.name} value={d.name}>{d.name} ({d.count.toLocaleString('bn-BD')})</option>
+                ))}
+              </select>
+            </div>
 
-          <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-slate-700 flex items-center">
-              <MapPin className="w-3.5 h-3.5 mr-1 text-emerald-600" /> ইউনিয়ন / পৌরসভা
-            </label>
-            <select
-              value={currentUnion}
-              onChange={(e) => setFilters(prev => ({ ...prev, union: e.target.value, village: '', page: 1 }))}
-              disabled={!currentUpazila}
-              className="w-full pl-3.5 pr-8 py-2.5 text-sm bg-slate-50 border border-emerald-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-emerald-500 transition-all text-slate-900 disabled:opacity-50 disabled:bg-slate-100"
-            >
-              <option value="">-- সব ইউনিয়ন --</option>
-              {currentUpazila && Object.keys(locationData[currentUpazila]).map((unionKey) => {
-                const unionNameOnly = unionKey.split(' (')[0];
-                return <option key={unionKey} value={unionNameOnly}>{unionKey}</option>
-              })}
-            </select>
-          </div>
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-slate-700 flex items-center">
+                <MapPin className="w-3.5 h-3.5 mr-1 text-emerald-600" /> উপজেলা
+              </label>
+              <select
+                value={currentUpazila}
+                onChange={(e) => handleAreaChange('upazila', e.target.value)}
+                disabled={!currentDistrict}
+                className="w-full pl-3.5 pr-8 py-2.5 text-sm bg-slate-50 border border-emerald-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-emerald-500 transition-all text-slate-900 disabled:opacity-50 disabled:bg-slate-100"
+              >
+                <option value="">-- সব উপজেলা --</option>
+                {upazilas.map((u) => (
+                  <option key={u.name} value={u.name}>{u.name} ({u.count.toLocaleString('bn-BD')})</option>
+                ))}
+              </select>
+            </div>
 
-          <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-slate-700 flex items-center">
-              <MapPin className="w-3.5 h-3.5 mr-1 text-emerald-600" /> গ্রাম / ভোটার এলাকা
-            </label>
-            <select
-              value={filters.village || ''}
-              onChange={(e) => handleInputChange('village', e.target.value)}
-              disabled={!currentUnion || villageList.length === 0}
-              className="w-full pl-3.5 pr-8 py-2.5 text-sm bg-slate-50 border border-emerald-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-emerald-500 transition-all text-slate-900 disabled:opacity-50 disabled:bg-slate-100"
-            >
-              <option value="">-- সব গ্রাম --</option>
-              {villageList.map((village: string) => <option key={village} value={village}>{village}</option>)}
-            </select>
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-slate-700 flex items-center">
+                <MapPin className="w-3.5 h-3.5 mr-1 text-emerald-600" /> ইউনিয়ন / পৌরসভা
+              </label>
+              <select
+                value={currentUnion}
+                onChange={(e) => handleAreaChange('union', e.target.value)}
+                disabled={!currentUpazila}
+                className="w-full pl-3.5 pr-8 py-2.5 text-sm bg-slate-50 border border-emerald-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-emerald-500 transition-all text-slate-900 disabled:opacity-50 disabled:bg-slate-100"
+              >
+                <option value="">-- সব ইউনিয়ন --</option>
+                {unions.map((u) => (
+                  <option key={u.name} value={u.name}>{u.name} ({u.count.toLocaleString('bn-BD')})</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-slate-700 flex items-center">
+                <MapPin className="w-3.5 h-3.5 mr-1 text-emerald-600" /> গ্রাম / ভোটার এলাকা
+              </label>
+              <select
+                value={filters.village || ''}
+                onChange={(e) => handleAreaChange('village', e.target.value)}
+                disabled={!currentUnion}
+                className="w-full pl-3.5 pr-8 py-2.5 text-sm bg-slate-50 border border-emerald-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-emerald-500 transition-all text-slate-900 disabled:opacity-50 disabled:bg-slate-100"
+              >
+                <option value="">-- সব গ্রাম --</option>
+                {villages.map((v) => (
+                  <option key={v.name + (v.ward || '')} value={v.name}>
+                    {v.name}{v.ward ? ` · ওয়ার্ড ${v.ward}` : ''} ({v.count.toLocaleString('bn-BD')})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-slate-700 flex items-center">
+                <Users className="w-3.5 h-3.5 mr-1 text-emerald-600" /> লিঙ্গ
+              </label>
+              <select
+                value={filters.gender || ''}
+                onChange={(e) => handleAreaChange('gender', e.target.value)}
+                className="w-full pl-3.5 pr-8 py-2.5 text-sm bg-slate-50 border border-emerald-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-emerald-500 transition-all text-slate-900"
+              >
+                <option value="">-- সব লিঙ্গ --</option>
+                <option value="পুরুষ">পুরুষ</option>
+                <option value="মহিলা">মহিলা</option>
+              </select>
+            </div>
           </div>
         </div>
 
