@@ -10,6 +10,8 @@ import {
   getDocumentById,
   findDocumentByHash,
   saveDocument,
+  upsertDriveSource,
+  getDriveSourceByDocumentId,
   deleteDocument,
   getIndexStats,
   db,
@@ -265,6 +267,26 @@ async function startServer() {
         const existingDoc = findDocumentByHash(fileHash);
 
         if (existingDoc) {
+          const dupDriveFileId = (req.body?.driveFileId as string) || '';
+          if (dupDriveFileId && !getDriveSourceByDocumentId(existingDoc.id)) {
+            try {
+              upsertDriveSource({
+                drive_file_id: dupDriveFileId,
+                source_type: 'worker_upload',
+                folder_id: (req.body?.driveFolderId as string) || '',
+                file_name: decodedOriginalName,
+                modified_time: '',
+                file_size: file.size,
+                resource_key: (req.body?.resourceKey as string) || '',
+                document_id: existingDoc.id,
+                status: 'indexed',
+                error_message: '',
+                updated_at: new Date().toISOString()
+              });
+            } catch (e) {
+              console.error('drive source register (duplicate) failed:', e);
+            }
+          }
           try { fs.unlinkSync(file.path); } catch {}
           uploadResults.push({
             file: decodedOriginalName,
@@ -299,6 +321,26 @@ async function startServer() {
         };
 
         saveDocument(newDoc);
+        const newDriveFileId = (req.body?.driveFileId as string) || '';
+        if (newDriveFileId) {
+          try {
+            upsertDriveSource({
+              drive_file_id: newDriveFileId,
+              source_type: 'worker_upload',
+              folder_id: (req.body?.driveFolderId as string) || '',
+              file_name: decodedOriginalName,
+              modified_time: '',
+              file_size: file.size,
+              resource_key: (req.body?.resourceKey as string) || '',
+              document_id: docId,
+              status: 'indexed',
+              error_message: '',
+              updated_at: new Date().toISOString()
+            });
+          } catch (e) {
+            console.error('drive source register (new) failed:', e);
+          }
+        }
         await syncDatabase().catch((err) => {
           console.warn('Persistent database sync after upload metadata save unavailable:', err);
         });
