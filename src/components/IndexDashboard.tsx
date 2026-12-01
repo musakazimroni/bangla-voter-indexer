@@ -33,7 +33,7 @@ interface DocRow {
   updatedAt?: string;
 }
 
-const TOTAL_TARGET_FILES = 2712;
+const TOTAL_TARGET_FILES = 1096;
 
 export const IndexDashboard: React.FC<IndexDashboardProps> = ({ stats, onRefreshStats }) => {
   const [docs, setDocs] = useState<DocRow[]>([]);
@@ -133,7 +133,7 @@ export const IndexDashboard: React.FC<IndexDashboardProps> = ({ stats, onRefresh
               {stats?.documentsCount?.toLocaleString('bn-BD') || '০'}
             </div>
             <span className="text-[11px] text-blue-600 font-medium">
-              মোট লক্ষ্য ২,৭১২ ফাইল (পুরুষ ১,৩৫৬ + মহিলা ১,৩৫৬)
+              মোট লক্ষ্য ১,০৯৬ ফাইল (ঝিকরগাছা ৩৬৬ + যশোর সদর ৭৩০)
             </span>
           </div>
         </div>
@@ -185,7 +185,7 @@ export const IndexDashboard: React.FC<IndexDashboardProps> = ({ stats, onRefresh
         </div>
         <p className="text-xs text-slate-500 mb-4">
           মোট {TOTAL_TARGET_FILES.toLocaleString('bn-BD')}টি PDF-এর মধ্যে সম্পন্ন {doneCount.toLocaleString('bn-BD')}টি
-          ({progressPct.toFixed(1)}%)। ইনডেক্সিং চলছে লোকাল OCR ওয়ার্কার দিয়ে — ঝিকরগাছা আগে, তারপর যশোর সদর, তারপর বাকি এলাকা।
+          ({progressPct.toFixed(1)}%)। ইনডেক্সিং চলছে লোকাল OCR ওয়ার্কার দিয়ে — শুধু ঝিকরগাছা ও যশোর সদর উপজেলার তালিকা।
         </p>
 
         <div className="w-full h-3.5 bg-slate-100 rounded-full overflow-hidden mb-4">
