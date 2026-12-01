@@ -489,7 +489,7 @@ export function getIndexStats() {
       SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) as processedCount,
       SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) as failedCount,
       SUM(CASE WHEN status = 'processing' THEN 1 ELSE 0 END) as processingCount,
-      COALESCE(SUM(page_count), 0) as totalPages,
+      COALESCE(SUM(processed_pages), 0) as totalPages,
       COALESCE(SUM(total_records), 0) as totalRecords,
       MAX(updated_at) as lastIndexedAt
     FROM documents
@@ -499,9 +499,13 @@ export function getIndexStats() {
 
   let dbSize = 0;
   try {
-    if (fs.existsSync(DB_PATH)) {
-      dbSize = fs.statSync(DB_PATH).size;
-    }
+    // The database is a remote Turso (LibSQL) database, so there is no
+    // local file to stat; the real size is page_count x page_size.
+    const pcRow = db.prepare('PRAGMA page_count').get() as unknown as Record<string, number>;
+    const psRow = db.prepare('PRAGMA page_size').get() as unknown as Record<string, number>;
+    const pageCount = Number(Object.values(pcRow || {})[0] || 0);
+    const pageSize = Number(Object.values(psRow || {})[0] || 0);
+    dbSize = pageCount * pageSize;
   } catch {}
 
   return {
