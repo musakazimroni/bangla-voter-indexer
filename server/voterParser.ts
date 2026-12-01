@@ -242,6 +242,13 @@ function parseSingleVoterBlock(
   const name = extractFieldValue(block, /নাম\s*:/);
   if (!name || name.length < 2) return null;
 
+  // Header text is not a voter: the stamped compact header ("ভোটার এলাকার
+  // নাম: …" running into "ভোটার এলাকার নম্বর: …") can be captured as a name
+  // on pages that carry header lines but no real records (cover/contents
+  // pages), producing phantom records with every field empty. A genuine
+  // voter's name never contains these header phrases.
+  if (/ভোটার\s*এলাকার|এলাকার\s*নম্বর|ভোটার\s*তালিকা/.test(name)) return null;
+
   // Extract Voter Number: ভোটার (নম্বর|নং): 8-20 digits
   let voterNumber = '';
   const voterNoMatch = block.match(/ভোটার\s*(?:নম্বর|নং)\s*:\s*([০-৯0-9]{8,20})/i);
