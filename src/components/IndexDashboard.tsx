@@ -303,19 +303,11 @@ export const IndexDashboard: React.FC<IndexDashboardProps> = ({ stats, onRefresh
                 <span className="font-semibold text-emerald-700">লোকাল OCR ওয়ার্কার (বাক্সভিত্তিক)</span>
               </div>
               <div className="flex items-center justify-between">
-                <span>সার্ভার থেকে ড্রাইভ সিঙ্ক:</span>
-                <span className="font-semibold text-slate-700">বন্ধ (বিকৃত ডেটা তৈরি করত বলে বন্ধ রাখা হয়েছে)</span>
-              </div>
-              <div className="flex items-center justify-between">
                 <span>লোকাল প্রাইভেসি মোড:</span>
                 <span className="font-semibold text-emerald-700">সক্রিয় (সম্পূর্ণ লোকাল প্রসেসিং)</span>
               </div>
             </div>
           </div>
-
-          <p className="text-[11px] text-slate-400 leading-5">
-            দ্রষ্টব্য: আগের "গুগল ড্রাইভ সিংক" ও "নমুনা ভোটার তালিকা রি-লোড" বাটন দুটি সরিয়ে দেওয়া হয়েছে — সার্ভার-সিঙ্ক বিকৃত (ভাঙা) ডেটা তুলত, আর নমুনা-লোড আসল ডাটাবেজে কৃত্রিম রেকর্ড ঢুকিয়ে দিত।
-          </p>
         </div>
       </div>
 
