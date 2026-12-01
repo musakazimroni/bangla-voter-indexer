@@ -39,7 +39,7 @@ const INITIAL_FILTERS: SearchFilters = {
   gender: '',
   searchMode: 'partial',
   page: 1,
-  limit: 20
+  limit: 9
 };
 
 export default function App() {
