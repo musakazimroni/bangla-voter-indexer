@@ -51,14 +51,14 @@ export const IndexDashboard: React.FC<IndexDashboardProps> = ({ stats, onRefresh
     }
   };
 
-  // Live progress: refresh stats + document list every 15 seconds while
+  // Live progress: refresh stats + document list every 60 seconds while
   // this page is open, so indexing progress is visible without a reload.
   useEffect(() => {
     loadDocs();
     const t = setInterval(() => {
       onRefreshStats();
       loadDocs();
-    }, 15000);
+    }, 60000);
     return () => clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

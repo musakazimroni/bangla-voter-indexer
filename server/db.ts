@@ -490,12 +490,10 @@ export function getIndexStats() {
       SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) as failedCount,
       SUM(CASE WHEN status = 'processing' THEN 1 ELSE 0 END) as processingCount,
       COALESCE(SUM(processed_pages), 0) as totalPages,
-      COALESCE(SUM(total_records), 0) as totalRecords,
+      COALESCE(SUM(CASE WHEN status = 'completed' THEN total_records ELSE 0 END), 0) as totalRecords,
       MAX(updated_at) as lastIndexedAt
     FROM documents
   `).get() as unknown as Record<string, number | string | null>;
-
-  const votersCountRow = db.prepare('SELECT COUNT(*) as count FROM voters').get() as { count: number };
 
   let dbSize = 0;
   try {
@@ -514,7 +512,7 @@ export function getIndexStats() {
     failedCount: Number(docsRow.failedCount || 0),
     processingCount: Number(docsRow.processingCount || 0),
     totalPages: Number(docsRow.totalPages || 0),
-    totalRecords: Number(votersCountRow.count || 0),
+    totalRecords: Number(docsRow.totalRecords || 0),
     databaseSizeBytes: dbSize,
     lastIndexedAt: (docsRow.lastIndexedAt as string) || null,
   };
