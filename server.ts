@@ -73,6 +73,16 @@ const upload = multer({
  * 6. Sync after optional seed/write operations so local changes can be
  *    persisted to Turso.
  */
+// Startup tolerance: when the remote database is temporarily unreadable
+// (for example, Turso has blocked reads after the monthly read limit was
+// reached), the server must still start and serve HTTP in a degraded mode
+// instead of crash-looping. In degraded mode /api/health keeps answering,
+// the homepage loads, and database-backed API routes return 503 until the
+// database is readable again. A restart after the provider block lifts
+// restores full function with no code change.
+let databaseDegraded = false;
+let databaseDegradedReason: string | null = null;
+
 async function initializeDatabaseForStartup() {
   // Create the schema locally BEFORE the first replica sync. This matters when
   // the Turso database is new/empty: the schema must become part of the
@@ -116,25 +126,51 @@ async function startServer() {
   app.use(express.json({ limit: '50mb' }));
   app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
-  await initializeDatabaseForStartup();
-  console.log('[startup] Database bootstrap complete; starting API server only after schema verification.');
+  try {
+    await initializeDatabaseForStartup();
+    console.log('[startup] Database bootstrap complete; starting API server only after schema verification.');
+  } catch (err: any) {
+    // Do NOT let a database outage kill the process: log it clearly and
+    // continue starting the HTTP server in degraded mode.
+    databaseDegraded = true;
+    databaseDegradedReason = err?.message || String(err);
+    console.error(
+      '[startup] Database initialization failed; starting in DEGRADED mode. ' +
+        'The homepage and /api/health will respond, but database-backed API ' +
+        'routes will return 503 until the database is readable again. Cause:',
+      err
+    );
+  }
 
   // Never let an API request reach the SQLite/libSQL layer while an embedded
   // replica sync is replacing/reconciling its local state.
   app.use('/api', async (req, res, next) => {
+    // Health checks must always answer, even while the database is down.
+    if (req.path === '/health') return next();
     try {
       await ensureDatabaseReady();
+      if (databaseDegraded) {
+        databaseDegraded = false;
+        databaseDegradedReason = null;
+        console.log('[startup] Database is reachable again; leaving degraded mode.');
+      }
       next();
     } catch (err: any) {
       console.error('Database readiness error:', err);
-      res.status(503).json({ error: 'Database is temporarily synchronizing. Please retry shortly.' });
+      res.status(503).json({
+        error: databaseDegraded
+          ? 'Database is temporarily unavailable. Please retry later.'
+          : 'Database is temporarily synchronizing. Please retry shortly.'
+      });
     }
   });
 
   // Sample data is intentionally disabled in production unless explicitly
   // requested with ENABLE_SAMPLE_DATA=true.
-  if (process.env.ENABLE_SAMPLE_DATA === 'true') {
-    await seedSampleVoterData();
+  if (process.env.ENABLE_SAMPLE_DATA === 'true' && !databaseDegraded) {
+    await seedSampleVoterData().catch((err) => {
+      console.warn('Sample data seeding failed:', err);
+    });
     await syncDatabase().catch((err) => {
       console.warn('Persistent database sync after sample seed unavailable:', err);
     });
@@ -166,6 +202,15 @@ async function startServer() {
   }
 
   app.get('/api/health', (req, res) => {
+    if (databaseDegraded) {
+      return res.json({
+        status: 'degraded',
+        database: 'unavailable',
+        reason: databaseDegradedReason,
+        time: new Date().toISOString(),
+        persistentDatabase: isPersistentDatabaseConfigured()
+      });
+    }
     res.json({
       status: 'ok',
       time: new Date().toISOString(),
